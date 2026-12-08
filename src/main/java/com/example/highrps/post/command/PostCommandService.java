@@ -1,5 +1,6 @@
 package com.example.highrps.post.command;
 
+import com.example.highrps.infrastructure.redis.RedisScriptExecutor;
 import com.example.highrps.post.domain.PostDetailsResponse;
 import com.example.highrps.post.domain.PostRedis;
 import com.example.highrps.post.domain.PostRedisRepository;
@@ -43,6 +44,7 @@ public class PostCommandService extends AbstractCommandService {
     private final RedisTemplate<String, String> redisTemplate;
     private final AggregateOperationQueue redisWriteQueue;
     private final RedisViewCleanupService redisViewCleanupService;
+    private final RedisScriptExecutor redisScriptExecutor;
 
     /**
      * Creates a post command service with its event, cache, and persistence collaborators.
@@ -56,6 +58,7 @@ public class PostCommandService extends AbstractCommandService {
      * @param appProperties application configuration
      * @param meterRegistry meter registry
      * @param redisViewCleanupService redis view cleanup service
+     * @param redisScriptExecutor redis script executor for atomic operations
      */
     public PostCommandService(
             RedisTemplate<String, String> redisTemplate,
@@ -66,7 +69,8 @@ public class PostCommandService extends AbstractCommandService {
             PostQueryService postQueryService,
             AppProperties appProperties,
             MeterRegistry meterRegistry,
-            RedisViewCleanupService redisViewCleanupService) {
+            RedisViewCleanupService redisViewCleanupService,
+            RedisScriptExecutor redisScriptExecutor) {
         super(redisTemplate, jsonMapper, appProperties);
         this.localCache = localCache;
         this.postRedisRepository = postRedisRepository;
@@ -74,6 +78,7 @@ public class PostCommandService extends AbstractCommandService {
         this.postQueryService = postQueryService;
         this.redisTemplate = redisTemplate;
         this.redisViewCleanupService = redisViewCleanupService;
+        this.redisScriptExecutor = redisScriptExecutor;
         this.redisWriteQueue = new AggregateOperationQueue(meterRegistry);
     }
 
@@ -92,27 +97,27 @@ public class PostCommandService extends AbstractCommandService {
         // Reserve the title-per-author slot first so most duplicate-title requests
         // return a synchronous 409 before any DB interaction.
         String titleReservationKey = "reservation:post:author:" + cmd.authorEmail() + ":title:" + cmd.title();
-        Boolean titleAcquired =
-                redisTemplate.opsForValue().setIfAbsent(titleReservationKey, "1", Duration.ofMinutes(5));
+        String reservationKey = "reservation:post:" + cmd.postId();
 
-        if (Boolean.FALSE.equals(titleAcquired)) {
+        Long reservationResult = redisScriptExecutor.reserveAllOrNone(
+                List.of(titleReservationKey, reservationKey), "1", Duration.ofMinutes(5));
+
+        if (reservationResult == null) {
+            throw new IllegalStateException("Unexpected null result from atomic reservation script");
+        } else if (reservationResult == 1L) {
             throw new ResourceConflictException(
                     "Post already exists with title: " + cmd.title() + " for author: " + cmd.authorEmail());
-        }
-
-        String reservationKey = "reservation:post:" + cmd.postId();
-        Boolean acquired = redisTemplate.opsForValue().setIfAbsent(reservationKey, "1", Duration.ofMinutes(5));
-
-        if (Boolean.FALSE.equals(acquired)) {
-            // Release the title reservation so the slot is not permanently blocked.
-            try {
-                redisTemplate.delete(titleReservationKey);
-            } catch (Exception e) {
-                log.warn("Failed to clean up title reservation key: {}", titleReservationKey, e);
-            }
+        } else if (reservationResult == 2L) {
             throw new ResourceConflictException("Post already exists with id: " + cmd.postId());
+        } else if (reservationResult != 0L) {
+            throw new IllegalStateException("Unexpected reservation status code: " + reservationResult);
         }
 
+        // Even if Redis reservations succeeded, the distributed reservation expires after 5 minutes.
+        // During high-throughput batch upserts or when a post was created prior to the 5-minute reservation window,
+        // the post ID may already exist in visible query storage (PostgreSQL/Redis read-model).
+        // Therefore, we must verify that the post ID does not already exist to reject duplicate creates
+        // for existing visible IDs after reservation expiry.
         boolean exists = false;
         try {
             exists = postQueryService.exists(cmd.postId());

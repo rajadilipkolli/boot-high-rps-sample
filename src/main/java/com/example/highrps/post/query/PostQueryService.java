@@ -12,7 +12,9 @@ import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -20,7 +22,6 @@ import tools.jackson.databind.json.JsonMapper;
  * Handles all read operations with multi-layer caching strategy.
  */
 @Service
-@Transactional(readOnly = true)
 public class PostQueryService {
 
     private static final Logger log = LoggerFactory.getLogger(PostQueryService.class);
@@ -31,6 +32,7 @@ public class PostQueryService {
     private final PostEntityToPostProjectionMapper postEntityToPostProjectionMapper;
     private final JsonMapper jsonMapper;
     private final PostRepository postRepository;
+    private final TransactionTemplate readOnlyTransactionTemplate;
 
     /**
      * Creates a post query service backed by local, Redis, stream, and database views.
@@ -41,6 +43,7 @@ public class PostQueryService {
      * @param jsonMapper serializer for cached values
      * @param deletionMarkerHandler handler for deleted aggregates
      * @param postEntityToPostProjectionMapper mapper for converting PostEntity to PostProjection
+     * @param transactionManager transaction manager used strictly for database fallback reads
      */
     public PostQueryService(
             Cache<String, String> localCache,
@@ -48,13 +51,17 @@ public class PostQueryService {
             PostRepository postRepository,
             JsonMapper jsonMapper,
             DeletionMarkerHandler deletionMarkerHandler,
-            PostEntityToPostProjectionMapper postEntityToPostProjectionMapper) {
+            PostEntityToPostProjectionMapper postEntityToPostProjectionMapper,
+            PlatformTransactionManager transactionManager) {
         this.localCache = localCache;
         this.postRedisRepository = postRedisRepository;
         this.postRepository = postRepository;
         this.postEntityToPostProjectionMapper = postEntityToPostProjectionMapper;
         this.jsonMapper = jsonMapper;
         this.deletionMarkerHandler = deletionMarkerHandler;
+        DefaultTransactionDefinition txDefinition = new DefaultTransactionDefinition();
+        txDefinition.setReadOnly(true);
+        this.readOnlyTransactionTemplate = new TransactionTemplate(transactionManager, txDefinition);
     }
 
     /**
@@ -98,37 +105,66 @@ public class PostQueryService {
             }
         }
 
-        // 5. Database fallback
-        return postRepository
+        // 5. Database fallback (open read-only transaction strictly for DB read & mapping)
+        PostProjection projection = readOnlyTransactionTemplate.execute(status -> postRepository
                 .findByPostRefId(postId)
                 .map(entity -> {
                     log.debug("Hit DB for postId: {}", postId);
-                    PostProjection projection = postEntityToPostProjectionMapper.fromEntity(entity);
-                    try {
-                        String jsonStr = jsonMapper.writeValueAsString(projection);
-                        localCache.put(cacheKey, jsonStr);
-                        return jsonStr;
-
-                    } catch (Exception e) {
-                        throw new RuntimeException("Serialization error", e);
-                    }
+                    return postEntityToPostProjectionMapper.fromEntity(entity);
                 })
-                .orElseThrow(() -> new ResourceNotFoundException("Post not found for id: " + postId));
+                .orElse(null));
+        if (projection == null) {
+            throw new ResourceNotFoundException("Post not found for id: " + postId);
+        }
+
+        String jsonStr;
+        try {
+            jsonStr = jsonMapper.writeValueAsString(projection);
+            localCache.put(cacheKey, jsonStr);
+        } catch (Exception e) {
+            throw new RuntimeException("Serialization error", e);
+        }
+
+        try {
+            if (!deletionMarkerHandler.isDeleted(DeletionMarkerHandler.POST, cacheKey)) {
+                PostRedis redisEntity = new PostRedis()
+                        .setId(projection.postId())
+                        .setTitle(projection.title())
+                        .setContent(projection.content())
+                        .setAuthorEmail(projection.authorEmail())
+                        .setPublished(projection.published())
+                        .setPublishedAt(projection.publishedAt())
+                        .setDetails(projection.details())
+                        .setTags(projection.tags())
+                        .setCreatedAt(projection.createdAt())
+                        .setModifiedAt(projection.modifiedAt());
+                postRedisRepository.save(redisEntity);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to warm Redis cache for postId: {}", postId, e);
+        }
+        return jsonStr;
     }
 
     /**
-     * Checks whether a post can be resolved by identifier.
+     * Checks whether a post exists across tombstone, local cache, Redis, and database index.
      *
      * @param postId the post identifier
      * @return {@code true} when the post exists
      */
     public boolean exists(Long postId) {
-        try {
-            getPost(new PostQuery(postId));
-            return true;
-        } catch (ResourceNotFoundException e) {
+        String cacheKey = String.valueOf(postId);
+        if (deletionMarkerHandler.isDeleted(DeletionMarkerHandler.POST, cacheKey)) {
             return false;
         }
+        if (localCache.getIfPresent(cacheKey) != null) {
+            return true;
+        }
+        if (postRedisRepository.existsById(postId)) {
+            return true;
+        }
+        return Boolean.TRUE.equals(
+                readOnlyTransactionTemplate.execute(status -> postRepository.existsByPostRefId(postId)));
     }
 
     /**

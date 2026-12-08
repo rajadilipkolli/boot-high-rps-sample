@@ -19,6 +19,16 @@ public interface PostRepository extends JpaRepository<PostEntity, Long> {
     List<PostEntity> findByPostRefIdIn(List<Long> postRefIds);
 
     /**
+     * Fetches lightweight {@code (id, postRefId)} pairs for batch parent-post validation without
+     * joining related entities.
+     *
+     * @param postRefIds external post identifiers to resolve
+     * @return rows containing {@code [id, postRefId]}
+     */
+    @Query("SELECT p.id, p.postRefId FROM PostEntity p WHERE p.postRefId IN :postRefIds")
+    List<Object[]> findIdPairsByPostRefIdIn(@Param("postRefIds") List<Long> postRefIds);
+
+    /**
      * Finds posts by external ID, ordered by that ID. Matching rows receive PostgreSQL
      * {@code FOR NO KEY UPDATE} locks for the surrounding transaction.
      *

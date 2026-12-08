@@ -1,7 +1,9 @@
 package com.example.highrps.infrastructure.redis;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -93,5 +95,52 @@ public class RedisScriptExecutor {
                 end
                 """;
         return executeScript(script, Boolean.class, List.of(key), value, ttlSeconds);
+    }
+
+    /**
+     * Atomically reserves all specified keys or none if any key already exists.
+     *
+     * <p>Checks all {@code KEYS} in order before writing any key. If any key exists, returns the
+     * 1-based index of the first existing key without modifying any keys. If no key exists, sets
+     * every key to {@code ARGV[1]} with TTL {@code ARGV[2]} in seconds and returns {@code 0}.
+     *
+     * <p>Supported in Redis standalone and Sentinel configurations. For Redis Cluster, all keys
+     * must hash to the exact same hash slot using a shared hash tag (e.g. {@code {tag}}). The current
+     * post reservation keys do not have a shared hash tag and thus run against standalone or Sentinel.
+     *
+     * @param keys the keys to check and reserve in order
+     * @param value the value to assign to each key upon successful reservation
+     * @param ttl the duration to retain each reservation
+     * @return 0 if all keys were reserved, or the 1-based index of the first existing key
+     * @throws IllegalArgumentException if keys list is null or empty, value is null, or ttl is null or non-positive
+     */
+    public Long reserveAllOrNone(List<String> keys, String value, Duration ttl) {
+        if (keys == null || keys.isEmpty() || keys.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("keys must not be null, empty, or contain null elements");
+        }
+        if (value == null) {
+            throw new IllegalArgumentException("value must not be null");
+        }
+        if (ttl == null || ttl.isNegative() || ttl.isZero()) {
+            throw new IllegalArgumentException("ttl must be non-null and positive");
+        }
+        long ttlSeconds = ttl.toSeconds();
+        if (ttlSeconds <= 0) {
+            throw new IllegalArgumentException("ttl in seconds must be positive");
+        }
+
+        String script = """
+                for i = 1, #KEYS do
+                    if redis.call('exists', KEYS[i]) == 1 then
+                        return i
+                    end
+                end
+                for i = 1, #KEYS do
+                    redis.call('set', KEYS[i], ARGV[1], 'EX', ARGV[2])
+                end
+                return 0
+                """;
+
+        return executeScript(script, Long.class, keys, value, String.valueOf(ttlSeconds));
     }
 }
