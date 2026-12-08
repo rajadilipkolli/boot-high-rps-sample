@@ -4,6 +4,7 @@ import com.example.highrps.infrastructure.redis.RedisScriptExecutor;
 import com.example.highrps.post.domain.PostDetailsResponse;
 import com.example.highrps.post.domain.PostRedis;
 import com.example.highrps.post.domain.PostRedisRepository;
+import com.example.highrps.post.domain.PostRedisViewWriter;
 import com.example.highrps.post.domain.TagResponse;
 import com.example.highrps.post.domain.events.PostCreatedEvent;
 import com.example.highrps.post.domain.events.PostDeletedEvent;
@@ -39,6 +40,7 @@ public class PostCommandService extends AbstractCommandService {
 
     private final Cache<String, String> localCache;
     private final PostRedisRepository postRedisRepository;
+    private final PostRedisViewWriter postRedisViewWriter;
     private final DeletionMarkerHandler deletionMarkerHandler;
     private final PostQueryService postQueryService;
     private final RedisTemplate<String, String> redisTemplate;
@@ -53,6 +55,7 @@ public class PostCommandService extends AbstractCommandService {
      * @param jsonMapper serializes command events
      * @param localCache local post cache
      * @param postRedisRepository Redis post repository
+     * @param postRedisViewWriter writer for the Redis view
      * @param deletionMarkerHandler handler for deleted aggregates
      * @param postQueryService post read service
      * @param appProperties application configuration
@@ -65,6 +68,7 @@ public class PostCommandService extends AbstractCommandService {
             JsonMapper jsonMapper,
             Cache<String, String> localCache,
             PostRedisRepository postRedisRepository,
+            PostRedisViewWriter postRedisViewWriter,
             DeletionMarkerHandler deletionMarkerHandler,
             PostQueryService postQueryService,
             AppProperties appProperties,
@@ -74,6 +78,7 @@ public class PostCommandService extends AbstractCommandService {
         super(redisTemplate, jsonMapper, appProperties);
         this.localCache = localCache;
         this.postRedisRepository = postRedisRepository;
+        this.postRedisViewWriter = postRedisViewWriter;
         this.deletionMarkerHandler = deletionMarkerHandler;
         this.postQueryService = postQueryService;
         this.redisTemplate = redisTemplate;
@@ -302,7 +307,7 @@ public class PostCommandService extends AbstractCommandService {
                     redisWriteQueue.enqueue(
                             cacheKey,
                             () -> redisViewCleanupService.cleanupAsync(
-                                    "post", () -> postRedisRepository.deleteById(postId)));
+                                    "post", () -> postRedisViewWriter.delete(postId)));
                 },
                 "delete post",
                 "Post");
@@ -328,10 +333,6 @@ public class PostCommandService extends AbstractCommandService {
 
         // Update Redis asynchronously to avoid blocking the hot path
         return redisWriteQueue.enqueue(String.valueOf(postId), () -> {
-            if (deletionMarkerHandler.isDeleted(DeletionMarkerHandler.POST, String.valueOf(postId))) {
-                log.debug("Skipping Redis update for deleted post: {}", postId);
-                return CompletableFuture.completedFuture(null);
-            }
             try {
                 PostRedis redisEntity = new PostRedis()
                         .setId(postId)
@@ -351,8 +352,7 @@ public class PostCommandService extends AbstractCommandService {
 
                 redisEntity.setCreatedAt(result.createdAt());
                 redisEntity.setModifiedAt(result.modifiedAt());
-                postRedisRepository.save(redisEntity);
-                log.debug("Asynchronously updated Redis for post: {}", postId);
+                postRedisViewWriter.saveUnlessDeleted(redisEntity);
             } catch (Exception e) {
                 log.error("Failed to asynchronously update Redis for post: {}", postId, e);
             }

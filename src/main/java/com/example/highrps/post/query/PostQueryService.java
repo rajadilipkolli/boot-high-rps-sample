@@ -2,6 +2,7 @@ package com.example.highrps.post.query;
 
 import com.example.highrps.post.domain.PostRedis;
 import com.example.highrps.post.domain.PostRedisRepository;
+import com.example.highrps.post.domain.PostRedisViewWriter;
 import com.example.highrps.post.domain.PostRepository;
 import com.example.highrps.post.mapper.PostEntityToPostProjectionMapper;
 import com.example.highrps.shared.ResourceNotFoundException;
@@ -28,6 +29,7 @@ public class PostQueryService {
 
     private final Cache<String, String> localCache;
     private final PostRedisRepository postRedisRepository;
+    private final PostRedisViewWriter postRedisViewWriter;
     private final DeletionMarkerHandler deletionMarkerHandler;
     private final PostEntityToPostProjectionMapper postEntityToPostProjectionMapper;
     private final JsonMapper jsonMapper;
@@ -39,6 +41,7 @@ public class PostQueryService {
      *
      * @param localCache local post cache
      * @param postRedisRepository Redis post repository
+     * @param postRedisViewWriter conditional writer for the Redis view
      * @param postRepository database post repository
      * @param jsonMapper serializer for cached values
      * @param deletionMarkerHandler handler for deleted aggregates
@@ -48,6 +51,7 @@ public class PostQueryService {
     public PostQueryService(
             Cache<String, String> localCache,
             PostRedisRepository postRedisRepository,
+            PostRedisViewWriter postRedisViewWriter,
             PostRepository postRepository,
             JsonMapper jsonMapper,
             DeletionMarkerHandler deletionMarkerHandler,
@@ -55,6 +59,7 @@ public class PostQueryService {
             PlatformTransactionManager transactionManager) {
         this.localCache = localCache;
         this.postRedisRepository = postRedisRepository;
+        this.postRedisViewWriter = postRedisViewWriter;
         this.postRepository = postRepository;
         this.postEntityToPostProjectionMapper = postEntityToPostProjectionMapper;
         this.jsonMapper = jsonMapper;
@@ -105,6 +110,13 @@ public class PostQueryService {
             }
         }
 
+        long fillDeadline = 0;
+        try {
+            fillDeadline = postRedisViewWriter.beginFill(postId);
+        } catch (Exception e) {
+            log.warn("Failed to prepare Redis cache fill for postId: {}", postId, e);
+        }
+
         // 5. Database fallback (open read-only transaction strictly for DB read & mapping)
         PostProjection projection = readOnlyTransactionTemplate.execute(status -> postRepository
                 .findByPostRefId(postId)
@@ -125,21 +137,22 @@ public class PostQueryService {
             throw new RuntimeException("Serialization error", e);
         }
 
+        if (fillDeadline == 0) {
+            return jsonStr;
+        }
         try {
-            if (!deletionMarkerHandler.isDeleted(DeletionMarkerHandler.POST, cacheKey)) {
-                PostRedis redisEntity = new PostRedis()
-                        .setId(projection.postId())
-                        .setTitle(projection.title())
-                        .setContent(projection.content())
-                        .setAuthorEmail(projection.authorEmail())
-                        .setPublished(projection.published())
-                        .setPublishedAt(projection.publishedAt())
-                        .setDetails(projection.details())
-                        .setTags(projection.tags())
-                        .setCreatedAt(projection.createdAt())
-                        .setModifiedAt(projection.modifiedAt());
-                postRedisRepository.save(redisEntity);
-            }
+            PostRedis redisEntity = new PostRedis()
+                    .setId(projection.postId())
+                    .setTitle(projection.title())
+                    .setContent(projection.content())
+                    .setAuthorEmail(projection.authorEmail())
+                    .setPublished(projection.published())
+                    .setPublishedAt(projection.publishedAt())
+                    .setDetails(projection.details())
+                    .setTags(projection.tags())
+                    .setCreatedAt(projection.createdAt())
+                    .setModifiedAt(projection.modifiedAt());
+            postRedisViewWriter.fillIfAbsent(redisEntity, fillDeadline);
         } catch (Exception e) {
             log.warn("Failed to warm Redis cache for postId: {}", postId, e);
         }

@@ -18,7 +18,7 @@ public class DeletionMarkerHandler {
 
     private static final Logger log = LoggerFactory.getLogger(DeletionMarkerHandler.class);
     private static final String MARKER_PREFIX = "deleted:";
-    private static final Duration DEFAULT_TTL = Duration.ofSeconds(60);
+    public static final Duration DEFAULT_TTL = Duration.ofSeconds(60);
 
     public static final String AUTHOR = "author";
     public static final String POST = "post";
@@ -43,7 +43,7 @@ public class DeletionMarkerHandler {
      * Use this when a deletion is initiated to prevent old upserts from resurrecting the entity.
      */
     public void markDeleted(String entityType, String key) {
-        String markerKey = getMarkerKey(entityType, key);
+        String markerKey = markerKey(entityType, key);
         long start = System.nanoTime();
         try {
             redis.opsForValue().set(markerKey, "1", DEFAULT_TTL);
@@ -62,7 +62,7 @@ public class DeletionMarkerHandler {
      * Checks if an entity is currently marked as deleted in Redis.
      */
     public boolean isDeleted(String entityType, String key) {
-        String markerKey = getMarkerKey(entityType, key);
+        String markerKey = markerKey(entityType, key);
         try {
             return Boolean.TRUE.equals(redis.hasKey(markerKey));
         } catch (Exception e) {
@@ -71,7 +71,8 @@ public class DeletionMarkerHandler {
         }
     }
 
-    private String getMarkerKey(String entityType, String key) {
+    /** Returns the marker key for operations that must check it atomically in Redis. */
+    public static String markerKey(String entityType, String key) {
         Objects.requireNonNull(entityType, "entityType must not be null");
         Objects.requireNonNull(key, "key must not be null");
         return MARKER_PREFIX + entityType + ":" + key;

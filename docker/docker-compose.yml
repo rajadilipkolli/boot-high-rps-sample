@@ -72,6 +72,7 @@ services:
       dockerfile: ${APP_DOCKERFILE:-Dockerfile}
     environment:
       - SPRING_PROFILES_ACTIVE=production
+      - MANAGEMENT_TRACING_SAMPLING_PROBABILITY=${MANAGEMENT_TRACING_SAMPLING_PROBABILITY:-0.05}
       - TSID_NODE_COUNT=10
       - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://host.docker.internal:4318/v1/traces
       - MANAGEMENT_OTLP_METRICS_EXPORT_URL=http://host.docker.internal:4318/v1/metrics

@@ -130,6 +130,7 @@ if ($Runtime -eq "native") {
 
 # ── Start app and measure time-to-ready ──────────────────────────────────────
 Write-Host "Starting app behind load balancer..."
+$env:MANAGEMENT_TRACING_SAMPLING_PROBABILITY = "1.0"
 $StartTime = [System.Diagnostics.Stopwatch]::StartNew()
 docker compose -p boot-high-rps-sample -f docker/docker-compose.yml up -d --scale app=2
 docker restart boot-high-rps-sample-nginx-1
