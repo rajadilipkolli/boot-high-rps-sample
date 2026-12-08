@@ -5,15 +5,19 @@ import static org.awaitility.Awaitility.await;
 
 import com.example.highrps.common.AbstractIntegrationTest;
 import com.example.highrps.post.command.PostCommandResult;
+import com.example.highrps.post.domain.PostDetailsResponse;
 import com.example.highrps.post.domain.PostRedis;
+import com.example.highrps.post.domain.PostRedisViewWriter;
 import com.example.highrps.post.query.PostProjection;
 import com.example.highrps.shared.IdGenerator;
 import com.example.highrps.shared.redis.DeletionMarkerHandler;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 
@@ -43,9 +47,66 @@ class CrossNodeCacheConsistencyIT extends AbstractIntegrationTest {
 
     private static final String AUTHOR_EMAIL = "cache-test@example.com";
 
+    @Autowired
+    private PostRedisViewWriter postRedisViewWriter;
+
+    @Autowired
+    private DeletionMarkerHandler deletionMarkerHandler;
+
     @BeforeEach
     void setUp() {
         super.clearDatabase();
+    }
+
+    @Test
+    void fallbackFillPreservesNewerViewAndRepositoryIndexes() {
+        Long id = IdGenerator.generateLong();
+        long fillDeadline = postRedisViewWriter.beginFill(id);
+        var stale = new PostRedis()
+                .setId(id)
+                .setTitle("Old title")
+                .setDetails(new PostDetailsResponse("old", LocalDateTime.now(), "reader"));
+        postRedisViewWriter.fillIfAbsent(stale, fillDeadline);
+        assertThat(postRedisRepository.findById(id))
+                .hasValueSatisfying(post -> assertThat(post.getDetails()).isEqualTo(stale.getDetails()));
+        assertThat(postRedisRepository.existsById(id)).isTrue();
+
+        postRedisViewWriter.saveUnlessDeleted(new PostRedis().setId(id).setTitle("New title"));
+        postRedisViewWriter.fillIfAbsent(stale, fillDeadline);
+        assertThat(postRedisRepository.findById(id)).hasValueSatisfying(post -> {
+            assertThat(post.getTitle()).isEqualTo("New title");
+            assertThat(post.getDetails()).isNull();
+        });
+        assertThat(redisTemplate.opsForSet().members("posts:entity:title:Old title"))
+                .isEmpty();
+        assertThat(redisTemplate.opsForSet().members("posts:entity:title:New title"))
+                .containsExactly(id.toString());
+    }
+
+    @Test
+    void fallbackFillCannotRestoreViewAfterDeleteCleanup() {
+        Long id = IdGenerator.generateLong();
+        long fillDeadline = postRedisViewWriter.beginFill(id);
+        var stale = new PostRedis().setId(id).setTitle("Deleted title");
+        postRedisViewWriter.fillIfAbsent(stale, fillDeadline);
+
+        postRedisViewWriter.delete(id);
+        postRedisViewWriter.fillIfAbsent(stale, fillDeadline);
+
+        assertThat(deletionMarkerHandler.isDeleted(DeletionMarkerHandler.POST, id.toString()))
+                .isTrue();
+        assertThat(postRedisRepository.findById(id)).isEmpty();
+        assertThat(postRedisRepository.existsById(id)).isFalse();
+        assertThat(redisTemplate.opsForSet().members("posts:entity:title:Deleted title"))
+                .isEmpty();
+    }
+
+    @Test
+    void expiredFallbackCannotFillMissingView() {
+        Long id = IdGenerator.generateLong();
+        postRedisViewWriter.fillIfAbsent(new PostRedis().setId(id).setTitle("Stale title"), 1L);
+
+        assertThat(postRedisRepository.findById(id)).isEmpty();
     }
 
     // ─────────────────────────────────────────────────────────────────────────

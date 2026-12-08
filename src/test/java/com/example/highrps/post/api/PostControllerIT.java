@@ -12,6 +12,7 @@ import com.example.highrps.post.domain.PostRedis;
 import com.example.highrps.post.query.PostProjection;
 import com.example.highrps.shared.IdGenerator;
 import com.example.highrps.shared.redis.DeletionMarkerHandler;
+import java.io.UnsupportedEncodingException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 class PostControllerIT extends AbstractIntegrationTest {
 
@@ -619,5 +621,202 @@ class PostControllerIT extends AbstractIntegrationTest {
                 .assertThat()
                 .hasStatus(HttpStatus.CONFLICT)
                 .hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+    }
+
+    @Test
+    @DisplayName("Pre-set ID reservation rejects create with 409 and leaves title reservation unset")
+    void shouldRejectCreateWhenPostIdReservedAndNotLeaveTitleReserved() {
+        Long postId = IdGenerator.generateLong();
+        String title = "Title When Id Is Reserved";
+        String email = "author-preset-id@example.com";
+        String titleReservationKey = "reservation:post:author:" + email + ":title:" + title;
+        String idReservationKey = "reservation:post:" + postId;
+
+        // Pre-set post ID reservation
+        redisTemplate.opsForValue().set(idReservationKey, "1", Duration.ofMinutes(5));
+
+        mockMvcTester
+                .post()
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .uri("/api/posts")
+                .content("""
+                        {
+                            "postId": %d,
+                            "title": "%s",
+                            "content": "Content",
+                            "email": "%s",
+                            "published": false,
+                            "details": {
+                                "detailsKey": "key3",
+                                "createdBy": "user3"
+                            }
+                        }
+                        """.formatted(postId, title, email))
+                .contentType(MediaType.APPLICATION_JSON)
+                .exchange()
+                .assertThat()
+                .hasStatus(HttpStatus.CONFLICT)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString()
+                .isEqualTo("Post already exists with id: " + postId);
+
+        // Verify title reservation was NOT set
+        assertThat(redisTemplate.hasKey(titleReservationKey)).isFalse();
+    }
+
+    @Test
+    @DisplayName("Pre-set title and ID reservations returns title conflict precedence")
+    void shouldReturnTitleConflictPrecedenceWhenBothReserved() {
+        Long postId = IdGenerator.generateLong();
+        String title = "Pre-reserved Title";
+        String email = "author-both-reserved@example.com";
+        String titleReservationKey = "reservation:post:author:" + email + ":title:" + title;
+        String idReservationKey = "reservation:post:" + postId;
+
+        // Pre-set both reservation keys
+        redisTemplate.opsForValue().set(titleReservationKey, "1", Duration.ofMinutes(5));
+        redisTemplate.opsForValue().set(idReservationKey, "1", Duration.ofMinutes(5));
+
+        mockMvcTester
+                .post()
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .uri("/api/posts")
+                .content("""
+                        {
+                            "postId": %d,
+                            "title": "%s",
+                            "content": "Content",
+                            "email": "%s",
+                            "published": false,
+                            "details": {
+                                "detailsKey": "key3",
+                                "createdBy": "user3"
+                            }
+                        }
+                        """.formatted(postId, title, email))
+                .contentType(MediaType.APPLICATION_JSON)
+                .exchange()
+                .assertThat()
+                .hasStatus(HttpStatus.CONFLICT)
+                .hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+                .bodyJson()
+                .extractingPath("$.detail")
+                .asString()
+                .isEqualTo("Post already exists with title: " + title + " for author: " + email);
+    }
+
+    @Test
+    @DisplayName("Successful post creation sets both reservation keys with TTL at most 300 seconds")
+    void shouldSetBothReservationsWithTtlOnSuccessfulCreate() {
+        Long postId = IdGenerator.generateLong();
+        String title = "TTL Verification Title";
+        String email = "author-ttl@example.com";
+        String titleReservationKey = "reservation:post:author:" + email + ":title:" + title;
+        String idReservationKey = "reservation:post:" + postId;
+
+        mockMvcTester
+                .post()
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .uri("/api/posts")
+                .content("""
+                        {
+                            "postId": %d,
+                            "title": "%s",
+                            "content": "Content",
+                            "email": "%s",
+                            "published": false,
+                            "details": {
+                                "detailsKey": "key3",
+                                "createdBy": "user3"
+                            }
+                        }
+                        """.formatted(postId, title, email))
+                .contentType(MediaType.APPLICATION_JSON)
+                .exchange()
+                .assertThat()
+                .hasStatus(HttpStatus.CREATED);
+
+        // Assert both keys exist
+        assertThat(redisTemplate.hasKey(titleReservationKey)).isTrue();
+        assertThat(redisTemplate.hasKey(idReservationKey)).isTrue();
+
+        Long titleTtl = redisTemplate.getExpire(titleReservationKey);
+        Long idTtl = redisTemplate.getExpire(idReservationKey);
+
+        assertThat(titleTtl).isNotNull().isGreaterThan(0L).isLessThanOrEqualTo(300L);
+        assertThat(idTtl).isNotNull().isGreaterThan(0L).isLessThanOrEqualTo(300L);
+    }
+
+    @Test
+    @DisplayName("Warm cache GET returns identical PostProjection and application/json from local cache")
+    void shouldReturnCachedJsonObjectOnWarmCacheGet() throws UnsupportedEncodingException {
+        Long postId = IdGenerator.generateLong();
+        String title = "Warm Cache Title";
+        String email = "warmcache@example.com";
+
+        // Create a post
+        mockMvcTester
+                .post()
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .uri("/api/posts")
+                .content("""
+                        {
+                            "postId": %d,
+                            "title": "%s",
+                            "content": "Warm cache post content",
+                            "email": "%s",
+                            "published": true,
+                            "details": {
+                                "detailsKey": "warmKey",
+                                "createdBy": "warmUser"
+                            }
+                        }
+                        """.formatted(postId, title, email))
+                .contentType(MediaType.APPLICATION_JSON)
+                .exchange()
+                .assertThat()
+                .hasStatus(HttpStatus.CREATED);
+
+        // Wait for persistence in Redis
+        await().atMost(Duration.ofSeconds(15))
+                .pollInterval(Duration.ofMillis(200))
+                .untilAsserted(
+                        () -> assertThat(postRedisRepository.findById(postId)).isPresent());
+
+        // Perform first GET - populates local cache
+        MvcTestResult firstResult =
+                mockMvcTester.get().uri("/api/posts/{postId}", postId).exchange();
+
+        assertThat(firstResult).hasStatus(HttpStatus.OK).hasContentType(MediaType.APPLICATION_JSON);
+
+        String firstBody = firstResult.getResponse().getContentAsString();
+        assertThat(firstBody).isNotBlank();
+
+        // Verify that localCache holds the JSON string
+        String cachedJson = localCache.getIfPresent(String.valueOf(postId));
+        assertThat(cachedJson).isNotNull().isEqualTo(firstBody);
+
+        // Perform second GET (hits warm cache)
+        MvcTestResult secondResult =
+                mockMvcTester.get().uri("/api/posts/{postId}", postId).exchange();
+
+        assertThat(secondResult).hasStatus(HttpStatus.OK).hasContentType(MediaType.APPLICATION_JSON);
+
+        String secondBody = secondResult.getResponse().getContentAsString();
+
+        // Assert successful conversion of the second body to PostProjection (confirming an object response, not
+        // double-encoded string)
+        secondResult.assertThat().bodyJson().convertTo(PostProjection.class).satisfies(projection -> {
+            assertThat(projection.postId()).isEqualTo(postId);
+            assertThat(projection.title()).isEqualTo(title);
+            assertThat(projection.content()).isEqualTo("Warm cache post content");
+            assertThat(projection.authorEmail()).isEqualTo(email);
+            assertThat(projection.published()).isTrue();
+        });
+
+        // Assert equivalence with the first response body
+        assertThat(secondBody).isEqualTo(firstBody);
     }
 }

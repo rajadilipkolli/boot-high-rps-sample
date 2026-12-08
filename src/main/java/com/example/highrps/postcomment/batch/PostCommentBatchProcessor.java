@@ -104,16 +104,17 @@ public class PostCommentBatchProcessor implements EntityBatchProcessor {
         // ── Phase 2 (transaction): DB reads + native insert + locked refetch + saveAll ─
         // Transaction is opened here — only wraps actual DB I/O.
         transactionTemplate.executeWithoutResult(status -> {
-            // Step 2a: Fetch parent posts for new comments only (preserve parent lookup)
+            // Step 2a: Fetch parent post IDs for new comments without loading associations
             Set<Long> allPostIds =
                     parsedComments.stream().map(ParsedComment::postId).collect(Collectors.toSet());
-            Map<Long, PostEntity> postsById = postRepository.findByPostRefIdIn(new ArrayList<>(allPostIds)).stream()
-                    .collect(Collectors.toMap(PostEntity::getPostRefId, Function.identity()));
+            Map<Long, Long> postInternalIdsByRefId =
+                    postRepository.findIdPairsByPostRefIdIn(new ArrayList<>(allPostIds)).stream()
+                            .collect(Collectors.toMap(row -> (Long) row[1], row -> (Long) row[0], (a, b) -> a));
 
             // Step 2b: Filter candidates that have a valid parent post (preserve skip for missing parent)
             List<ParsedComment> candidates = parsedComments.stream()
                     .filter(p -> {
-                        if (!postsById.containsKey(p.postId())) {
+                        if (!postInternalIdsByRefId.containsKey(p.postId())) {
                             log.warn(
                                     "Post not found for postRefId: {}, skipping commentRef: {}",
                                     p.postId(),
@@ -184,8 +185,7 @@ public class PostCommentBatchProcessor implements EntityBatchProcessor {
                             "uc_postcommententity_title",
                             List.of(
                                     parsed.result().title(),
-                                    String.valueOf(
-                                            postsById.get(parsed.postId()).getId())));
+                                    String.valueOf(postInternalIdsByRefId.get(parsed.postId()))));
                 }
 
                 try {

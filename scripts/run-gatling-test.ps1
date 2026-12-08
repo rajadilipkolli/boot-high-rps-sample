@@ -67,7 +67,7 @@ if ($ResetState) {
     # Bring down all three stacks with volumes to ensure clean DB and Redis state
     docker compose -p boot-high-rps-sample -f docker/docker-compose.yml down -v
     docker compose -p boot-high-rps-sample -f docker/docker-compose-sentinel.yml down -v
-    docker compose -p boot-high-rps-sample -f docker/docker-compose-monitoring.yml down -v
+    docker compose -p boot-high-rps-sample -f docker/docker-compose-monitoring.yml --profile monitoring down -v
 
     # Delete generated load-test data (including .complete marker) so the data
     # generator always re-populates a clean database
@@ -88,7 +88,7 @@ docker compose -p boot-high-rps-sample -f docker/docker-compose.yml up -d postgr
 # All other profiles start LGTM so traces/metrics are available in Grafana.
 if ($Profile -eq "stress") {
     Write-Host "Stress profile: starting exporters only (grafana-lgtm skipped to free CPU/RAM)..."
-    docker compose -p boot-high-rps-sample -f docker/docker-compose-monitoring.yml stop grafana-lgtm
+    docker compose -p boot-high-rps-sample -f docker/docker-compose-monitoring.yml --profile monitoring stop grafana-lgtm
     docker compose -p boot-high-rps-sample -f docker/docker-compose-monitoring.yml up -d
 } else {
     docker compose -p boot-high-rps-sample -f docker/docker-compose-monitoring.yml --profile monitoring up -d
@@ -130,6 +130,7 @@ if ($Runtime -eq "native") {
 
 # ── Start app and measure time-to-ready ──────────────────────────────────────
 Write-Host "Starting app behind load balancer..."
+$env:MANAGEMENT_TRACING_SAMPLING_PROBABILITY = "1.0"
 $StartTime = [System.Diagnostics.Stopwatch]::StartNew()
 docker compose -p boot-high-rps-sample -f docker/docker-compose.yml up -d --scale app=2
 docker restart boot-high-rps-sample-nginx-1
