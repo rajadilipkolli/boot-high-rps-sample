@@ -1,108 +1,78 @@
 {
   "stats": {
     "numberOfRequests": {
-      "total": 156890,
-      "ok": 156723,
-      "ko": 167
+      "total": 157702,
+      "ok": 157522,
+      "ko": 180
     },
     "meanNumberOfRequestsPerSecond": {
-      "total": 174.32
+      "total": 175.22
     },
     "minResponseTime": {
       "total": 0
     },
     "maxResponseTime": {
-      "total": 146
+      "total": 139
     },
     "percentiles1": {
-      "total": 2
+      "total": 1
     },
     "percentiles2": {
       "total": 3
     },
     "percentiles3": {
-      "total": 5
+      "total": 4
     },
     "percentiles4": {
       "total": 8
     }
   },
   "contents": {
-    "comment_create": {
+    "comment_read": {
       "stats": {
         "numberOfRequests": {
-          "total": 13569,
-          "ok": 13569,
+          "total": 18055,
+          "ok": 18055,
           "ko": 0
         },
         "meanNumberOfRequestsPerSecond": {
-          "total": 15.08
+          "total": 20.06
         },
         "minResponseTime": {
-          "total": 2
+          "total": 1
         },
         "maxResponseTime": {
-          "total": 45
+          "total": 139
         },
         "percentiles1": {
           "total": 3
         },
         "percentiles2": {
-          "total": 4
+          "total": 3
         },
         "percentiles3": {
-          "total": 5
+          "total": 6
         },
         "percentiles4": {
-          "total": 10
+          "total": 12
         }
       }
     },
-    "post_read": {
+    "comment_create": {
       "stats": {
         "numberOfRequests": {
-          "total": 37093,
-          "ok": 37093,
+          "total": 13419,
+          "ok": 13419,
           "ko": 0
         },
         "meanNumberOfRequestsPerSecond": {
-          "total": 41.21
-        },
-        "minResponseTime": {
-          "total": 0
-        },
-        "maxResponseTime": {
-          "total": 39
-        },
-        "percentiles1": {
-          "total": 1
-        },
-        "percentiles2": {
-          "total": 2
-        },
-        "percentiles3": {
-          "total": 2
-        },
-        "percentiles4": {
-          "total": 5
-        }
-      }
-    },
-    "post_update": {
-      "stats": {
-        "numberOfRequests": {
-          "total": 871,
-          "ok": 871,
-          "ko": 0
-        },
-        "meanNumberOfRequestsPerSecond": {
-          "total": 0.97
+          "total": 14.91
         },
         "minResponseTime": {
           "total": 2
         },
         "maxResponseTime": {
-          "total": 37
+          "total": 49
         },
         "percentiles1": {
           "total": 3
@@ -118,21 +88,21 @@
         }
       }
     },
-    "Verify Updated Post": {
+    "tag_read": {
       "stats": {
         "numberOfRequests": {
-          "total": 871,
-          "ok": 704,
-          "ko": 167
+          "total": 45740,
+          "ok": 45740,
+          "ko": 0
         },
         "meanNumberOfRequestsPerSecond": {
-          "total": 0.97
+          "total": 50.82
         },
         "minResponseTime": {
           "total": 0
         },
         "maxResponseTime": {
-          "total": 9
+          "total": 60
         },
         "percentiles1": {
           "total": 1
@@ -141,118 +111,28 @@
           "total": 1
         },
         "percentiles3": {
-          "total": 2
-        },
-        "percentiles4": {
-          "total": 4
-        }
-      }
-    },
-    "comment_read": {
-      "stats": {
-        "numberOfRequests": {
-          "total": 17881,
-          "ok": 17881,
-          "ko": 0
-        },
-        "meanNumberOfRequestsPerSecond": {
-          "total": 19.87
-        },
-        "minResponseTime": {
           "total": 1
         },
-        "maxResponseTime": {
-          "total": 146
-        },
-        "percentiles1": {
-          "total": 3
-        },
-        "percentiles2": {
-          "total": 4
-        },
-        "percentiles3": {
-          "total": 6
-        },
         "percentiles4": {
-          "total": 12
+          "total": 3
         }
       }
     },
-    "post_create": {
+    "post_read": {
       "stats": {
         "numberOfRequests": {
-          "total": 7112,
-          "ok": 7112,
+          "total": 36715,
+          "ok": 36715,
           "ko": 0
         },
         "meanNumberOfRequestsPerSecond": {
-          "total": 7.9
-        },
-        "minResponseTime": {
-          "total": 2
-        },
-        "maxResponseTime": {
-          "total": 31
-        },
-        "percentiles1": {
-          "total": 3
-        },
-        "percentiles2": {
-          "total": 4
-        },
-        "percentiles3": {
-          "total": 5
-        },
-        "percentiles4": {
-          "total": 10
-        }
-      }
-    },
-    "Read Post Comments": {
-      "stats": {
-        "numberOfRequests": {
-          "total": 18517,
-          "ok": 18517,
-          "ko": 0
-        },
-        "meanNumberOfRequestsPerSecond": {
-          "total": 20.57
+          "total": 40.79
         },
         "minResponseTime": {
           "total": 0
         },
         "maxResponseTime": {
-          "total": 143
-        },
-        "percentiles1": {
-          "total": 3
-        },
-        "percentiles2": {
-          "total": 4
-        },
-        "percentiles3": {
-          "total": 7
-        },
-        "percentiles4": {
-          "total": 15
-        }
-      }
-    },
-    "Verify Created Post": {
-      "stats": {
-        "numberOfRequests": {
-          "total": 7112,
-          "ok": 7112,
-          "ko": 0
-        },
-        "meanNumberOfRequestsPerSecond": {
-          "total": 7.9
-        },
-        "minResponseTime": {
-          "total": 0
-        },
-        "maxResponseTime": {
-          "total": 24
+          "total": 38
         },
         "percentiles1": {
           "total": 1
@@ -271,48 +151,18 @@
     "comment_delete": {
       "stats": {
         "numberOfRequests": {
-          "total": 867,
-          "ok": 867,
+          "total": 885,
+          "ok": 885,
           "ko": 0
         },
         "meanNumberOfRequestsPerSecond": {
-          "total": 0.96
+          "total": 0.98
         },
         "minResponseTime": {
           "total": 1
         },
         "maxResponseTime": {
-          "total": 18
-        },
-        "percentiles1": {
-          "total": 2
-        },
-        "percentiles2": {
-          "total": 2
-        },
-        "percentiles3": {
-          "total": 3
-        },
-        "percentiles4": {
-          "total": 7
-        }
-      }
-    },
-    "Verify Deleted Comment": {
-      "stats": {
-        "numberOfRequests": {
-          "total": 867,
-          "ok": 867,
-          "ko": 0
-        },
-        "meanNumberOfRequestsPerSecond": {
-          "total": 0.96
-        },
-        "minResponseTime": {
-          "total": 1
-        },
-        "maxResponseTime": {
-          "total": 25
+          "total": 28
         },
         "percentiles1": {
           "total": 2
@@ -328,21 +178,141 @@
         }
       }
     },
-    "tag_read": {
+    "Verify Deleted Comment": {
       "stats": {
         "numberOfRequests": {
-          "total": 44860,
-          "ok": 44860,
+          "total": 885,
+          "ok": 885,
           "ko": 0
         },
         "meanNumberOfRequestsPerSecond": {
-          "total": 49.84
+          "total": 0.98
+        },
+        "minResponseTime": {
+          "total": 1
+        },
+        "maxResponseTime": {
+          "total": 117
+        },
+        "percentiles1": {
+          "total": 2
+        },
+        "percentiles2": {
+          "total": 2
+        },
+        "percentiles3": {
+          "total": 3
+        },
+        "percentiles4": {
+          "total": 5
+        }
+      }
+    },
+    "Read Post Comments": {
+      "stats": {
+        "numberOfRequests": {
+          "total": 18447,
+          "ok": 18447,
+          "ko": 0
+        },
+        "meanNumberOfRequestsPerSecond": {
+          "total": 20.5
+        },
+        "minResponseTime": {
+          "total": 1
+        },
+        "maxResponseTime": {
+          "total": 139
+        },
+        "percentiles1": {
+          "total": 3
+        },
+        "percentiles2": {
+          "total": 4
+        },
+        "percentiles3": {
+          "total": 6
+        },
+        "percentiles4": {
+          "total": 14
+        }
+      }
+    },
+    "post_create": {
+      "stats": {
+        "numberOfRequests": {
+          "total": 7343,
+          "ok": 7343,
+          "ko": 0
+        },
+        "meanNumberOfRequestsPerSecond": {
+          "total": 8.16
+        },
+        "minResponseTime": {
+          "total": 2
+        },
+        "maxResponseTime": {
+          "total": 50
+        },
+        "percentiles1": {
+          "total": 3
+        },
+        "percentiles2": {
+          "total": 3
+        },
+        "percentiles3": {
+          "total": 5
+        },
+        "percentiles4": {
+          "total": 9
+        }
+      }
+    },
+    "author_register": {
+      "stats": {
+        "numberOfRequests": {
+          "total": 1821,
+          "ok": 1821,
+          "ko": 0
+        },
+        "meanNumberOfRequestsPerSecond": {
+          "total": 2.02
+        },
+        "minResponseTime": {
+          "total": 3
+        },
+        "maxResponseTime": {
+          "total": 50
+        },
+        "percentiles1": {
+          "total": 4
+        },
+        "percentiles2": {
+          "total": 5
+        },
+        "percentiles3": {
+          "total": 7
+        },
+        "percentiles4": {
+          "total": 10
+        }
+      }
+    },
+    "Verify Created Post": {
+      "stats": {
+        "numberOfRequests": {
+          "total": 7343,
+          "ok": 7343,
+          "ko": 0
+        },
+        "meanNumberOfRequestsPerSecond": {
+          "total": 8.16
         },
         "minResponseTime": {
           "total": 0
         },
         "maxResponseTime": {
-          "total": 16
+          "total": 18
         },
         "percentiles1": {
           "total": 1
@@ -354,28 +324,28 @@
           "total": 2
         },
         "percentiles4": {
-          "total": 3
+          "total": 4
         }
       }
     },
-    "post_delete": {
+    "Verify Author": {
       "stats": {
         "numberOfRequests": {
-          "total": 910,
-          "ok": 910,
+          "total": 1821,
+          "ok": 1821,
           "ko": 0
         },
         "meanNumberOfRequestsPerSecond": {
-          "total": 1.01
+          "total": 2.02
         },
         "minResponseTime": {
           "total": 1
         },
         "maxResponseTime": {
-          "total": 14
+          "total": 77
         },
         "percentiles1": {
-          "total": 2
+          "total": 1
         },
         "percentiles2": {
           "total": 2
@@ -388,15 +358,165 @@
         }
       }
     },
-    "Verify Deleted Post": {
+    "post_update": {
       "stats": {
         "numberOfRequests": {
-          "total": 910,
-          "ok": 910,
+          "total": 875,
+          "ok": 875,
           "ko": 0
         },
         "meanNumberOfRequestsPerSecond": {
-          "total": 1.01
+          "total": 0.97
+        },
+        "minResponseTime": {
+          "total": 2
+        },
+        "maxResponseTime": {
+          "total": 56
+        },
+        "percentiles1": {
+          "total": 2
+        },
+        "percentiles2": {
+          "total": 3
+        },
+        "percentiles3": {
+          "total": 4
+        },
+        "percentiles4": {
+          "total": 8
+        }
+      }
+    },
+    "Verify Updated Post": {
+      "stats": {
+        "numberOfRequests": {
+          "total": 875,
+          "ok": 695,
+          "ko": 180
+        },
+        "meanNumberOfRequestsPerSecond": {
+          "total": 0.97
+        },
+        "minResponseTime": {
+          "total": 0
+        },
+        "maxResponseTime": {
+          "total": 9
+        },
+        "percentiles1": {
+          "total": 1
+        },
+        "percentiles2": {
+          "total": 1
+        },
+        "percentiles3": {
+          "total": 2
+        },
+        "percentiles4": {
+          "total": 3
+        }
+      }
+    },
+    "comment_update": {
+      "stats": {
+        "numberOfRequests": {
+          "total": 882,
+          "ok": 882,
+          "ko": 0
+        },
+        "meanNumberOfRequestsPerSecond": {
+          "total": 0.98
+        },
+        "minResponseTime": {
+          "total": 3
+        },
+        "maxResponseTime": {
+          "total": 29
+        },
+        "percentiles1": {
+          "total": 4
+        },
+        "percentiles2": {
+          "total": 4
+        },
+        "percentiles3": {
+          "total": 6
+        },
+        "percentiles4": {
+          "total": 13
+        }
+      }
+    },
+    "Verify Updated Comment": {
+      "stats": {
+        "numberOfRequests": {
+          "total": 882,
+          "ok": 882,
+          "ko": 0
+        },
+        "meanNumberOfRequestsPerSecond": {
+          "total": 0.98
+        },
+        "minResponseTime": {
+          "total": 0
+        },
+        "maxResponseTime": {
+          "total": 8
+        },
+        "percentiles1": {
+          "total": 1
+        },
+        "percentiles2": {
+          "total": 2
+        },
+        "percentiles3": {
+          "total": 2
+        },
+        "percentiles4": {
+          "total": 4
+        }
+      }
+    },
+    "post_delete": {
+      "stats": {
+        "numberOfRequests": {
+          "total": 857,
+          "ok": 857,
+          "ko": 0
+        },
+        "meanNumberOfRequestsPerSecond": {
+          "total": 0.95
+        },
+        "minResponseTime": {
+          "total": 1
+        },
+        "maxResponseTime": {
+          "total": 11
+        },
+        "percentiles1": {
+          "total": 2
+        },
+        "percentiles2": {
+          "total": 2
+        },
+        "percentiles3": {
+          "total": 4
+        },
+        "percentiles4": {
+          "total": 6
+        }
+      }
+    },
+    "Verify Deleted Post": {
+      "stats": {
+        "numberOfRequests": {
+          "total": 1,
+          "ok": null,
+          "ko": 0
+        },
+        "meanNumberOfRequestsPerSecond": {
+          "total": 0.95
         },
         "minResponseTime": {
           "total": 0
@@ -415,126 +535,6 @@
         },
         "percentiles4": {
           "total": 4
-        }
-      }
-    },
-    "author_register": {
-      "stats": {
-        "numberOfRequests": {
-          "total": 1836,
-          "ok": 1836,
-          "ko": 0
-        },
-        "meanNumberOfRequestsPerSecond": {
-          "total": 2.04
-        },
-        "minResponseTime": {
-          "total": 3
-        },
-        "maxResponseTime": {
-          "total": 29
-        },
-        "percentiles1": {
-          "total": 5
-        },
-        "percentiles2": {
-          "total": 5
-        },
-        "percentiles3": {
-          "total": 7
-        },
-        "percentiles4": {
-          "total": 13
-        }
-      }
-    },
-    "Verify Author": {
-      "stats": {
-        "numberOfRequests": {
-          "total": 1836,
-          "ok": 1836,
-          "ko": 0
-        },
-        "meanNumberOfRequestsPerSecond": {
-          "total": 2.04
-        },
-        "minResponseTime": {
-          "total": 1
-        },
-        "maxResponseTime": {
-          "total": 42
-        },
-        "percentiles1": {
-          "total": 1
-        },
-        "percentiles2": {
-          "total": 2
-        },
-        "percentiles3": {
-          "total": 3
-        },
-        "percentiles4": {
-          "total": 5
-        }
-      }
-    },
-    "comment_update": {
-      "stats": {
-        "numberOfRequests": {
-          "total": 889,
-          "ok": 889,
-          "ko": 0
-        },
-        "meanNumberOfRequestsPerSecond": {
-          "total": 0.99
-        },
-        "minResponseTime": {
-          "total": 3
-        },
-        "maxResponseTime": {
-          "total": 74
-        },
-        "percentiles1": {
-          "total": 4
-        },
-        "percentiles2": {
-          "total": 4
-        },
-        "percentiles3": {
-          "total": 7
-        },
-        "percentiles4": {
-          "total": 10
-        }
-      }
-    },
-    "Verify Updated Comment": {
-      "stats": {
-        "numberOfRequests": {
-          "total": 1,
-          "ok": null,
-          "ko": 0
-        },
-        "meanNumberOfRequestsPerSecond": {
-          "total": 0.99
-        },
-        "minResponseTime": {
-          "total": 0
-        },
-        "maxResponseTime": {
-          "total": 9
-        },
-        "percentiles1": {
-          "total": 1
-        },
-        "percentiles2": {
-          "total": 2
-        },
-        "percentiles3": {
-          "total": 2
-        },
-        "percentiles4": {
-          "total": 6
         }
       }
     }
